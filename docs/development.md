@@ -40,7 +40,8 @@ Each person signs in with their username as password. The chat offers an agent o
 of its `la-fabrique.github.io/groups` annotation (to everyone without it) who hold one of the realm roles of its
 `la-fabrique.github.io/roles` annotation (to any role without it). It shows the link to the factory (`chat-app-links`
 config, labels in `chat-company-locale-*`) to everyone, as it reserves a link by group only: the factory API answers
-403 to a person without the role `agent-editor`.
+403 to a person without the role `agent-editor`, and the factory shows that person one page saying it is reserved for
+the agent creators. A person of the IT (`resource-admin`) gets the tool requests alone.
 
 | Person | Group | Role | Sees in the chat |
 |---|---|---|---|
@@ -69,7 +70,8 @@ Any change to these roles is reported here. Who reads them:
 | Where | Rule |
 |---|---|
 | agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-admin` applies and deletes the `CompanyTool` resources, and nothing else |
-| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor` |
+| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) also answer a token with `resource-admin` |
+| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests alone with `resource-admin`, a "reserved" page otherwise |
 | OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
 
 A person of the IT has no web app yet: in development, the public client `company-tools-cli` gives them a token
@@ -364,6 +366,11 @@ The agents the agent deployer runs live beside the platform, in its own Compose 
 platform, then `apply` (declares the External runtime, the company tools and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
 networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the agent deployer and the Docker proxy only:
 an agent never reaches the proxy). The platform adds `evaluator-docker` (agent-evaluator and `evaluator-docker-proxy` only). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
+
+A second stack starts beside a running one when its host ports are moved, in the shell or in `.env`: `KEYCLOAK_PORT`,
+`FACTORY_UI_PORT`, `DEV_LLM_PROXY_PORT`, `AGENT_REGISTRY_PORT`, `OPENBAO_PORT`. They move the host port only: the scenarios, which run
+inside the stack's network, and `scripts/agent-runtime.sh` follow them. Signing in from a browser works on the default
+ports alone, as Keycloak issues its tokens for `keycloak.chat.local:8180` and accepts the factory on `localhost:8081`.
 
 By default, the assistant talks to the LLM mock; `compose.real-llm.yml`, on top of `compose.dev.yml`, connects it to
 Anthropic's API.

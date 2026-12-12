@@ -95,7 +95,6 @@ None for now.
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
 - **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
 - **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, the factory shows every agent to every agent creator, and it does not refuse an agent named after the assistant, whose publication would replace it. Where does a platform admin change the assistant and withdraw an agent ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
-- **P18.** The IT follows the tool requests in the factory, which now refuses a person without `agent-editor`: does a `resource-admin` read and change the tool requests ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
 - **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
 
 ## Glossary

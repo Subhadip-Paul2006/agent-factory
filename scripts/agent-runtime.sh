@@ -11,9 +11,16 @@ platform=$(docker compose config --format json | node -e 'let s="";process.stdin
 runtime=(docker compose -p "$platform-runtime" -f compose.runtime.yml)
 agents="$platform-runtime_agents"
 
+# The host port a platform service is published on, as Compose resolves it: from the shell, then .env, then the
+# default. Read from Compose itself, so that a port moved in .env is followed here too.
+published_port() {
+  docker compose -f compose.yml -f compose.dev.yml config --format json |
+    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).services[process.argv[1]].ports[0].published))' "$1"
+}
+
 # A token of the development realm for the agent registry, from the form fields of the grant.
 registry_token() {
-  curl -fsS "http://localhost:${KEYCLOAK_PORT:-8180}/realms/agents/protocol/openid-connect/token" -d scope=agent-registry "$@" |
+  curl -fsS "http://localhost:$keycloak_port/realms/agents/protocol/openid-connect/token" -d scope=agent-registry "$@" |
     node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).access_token))'
 }
 
@@ -32,7 +39,7 @@ it_token() {
 apply() {
   local response
   response=$(curl -fsS -H 'content-type: application/yaml' -H "authorization: Bearer $token" --data-binary @- \
-    "http://localhost:${AGENT_REGISTRY_PORT:-12122}/v0/apply")
+    "http://localhost:$registry_port/v0/apply")
   if grep -q '"status":"failed"' <<<"$response"; then
     echo "agent registry refused: $response" >&2
     return 1
@@ -49,6 +56,8 @@ down)
   docker network rm "$agents" >/dev/null 2>&1 || true
   ;;
 apply)
+  keycloak_port=$(published_port keycloak)
+  registry_port=$(published_port agent-registry)
   token=$(it_token)
   # The MCP servers the IT has prepared for the HR team, as it would declare them: the toolset is the one the
   # assistant copies into a definition. Their hosts resolve to nothing that serves MCP.

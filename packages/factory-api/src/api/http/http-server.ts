@@ -4,10 +4,13 @@ import { type AccessTokenCheck, rolesOf } from '../../shared/keycloak-access-tok
 // false: the request is not for this handler and goes to the next one.
 export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
-/** What a request to the /api routes and to the assistant's tools must carry: a person's valid token, with this realm role. */
-export type ApiAccess = { checkAccessToken: AccessTokenCheck; requiredRole: string };
+/**
+ * What a request to the /api routes and to the assistant's tools must carry: a person's valid token, with this realm
+ * role. alsoOpenTo: the routes (a path and what is under it) that the holders of another role reach too.
+ */
+export type ApiAccess = { checkAccessToken: AccessTokenCheck; requiredRole: string; alsoOpenTo?: { role: string; path: string }[] };
 
-/** The /api routes and the assistant's tools answer only a signed-in person who holds the required role. */
+/** The /api routes and the assistant's tools answer only a signed-in person who holds a role the route accepts. */
 export function createHttpServer(handlers: RequestHandler[], api: ApiAccess): Server {
     return createServer((request, response) => {
         dispatch(request, response, handlers, api).catch(error => {
@@ -55,7 +58,7 @@ async function dispatch(request: IncomingMessage, response: ServerResponse, hand
         response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
         return;
     }
-    if (requiresSignIn(path) && !((await isSignedIn(request, response, api.checkAccessToken)) && holdsRole(request, response, api.requiredRole))) return;
+    if (requiresSignIn(path) && !((await isSignedIn(request, response, api.checkAccessToken)) && holdsRole(request, response, rolesFor(path, api)))) return;
     for (const handle of handlers) {
         if (await handle(request, response)) return;
     }
@@ -74,9 +77,15 @@ async function isSignedIn(request: IncomingMessage, response: ServerResponse, ch
     return false;
 }
 
-/** Answers the request itself (403) unless the signed-in person holds the role. */
-function holdsRole(request: IncomingMessage, response: ServerResponse, role: string): boolean {
-    if (rolesOf(request.headers.authorization).includes(role)) return true;
-    sendJson(response, 403, { error: `Accès réservé aux personnes qui ont le rôle « ${role} »` });
+const rolesFor = (path: string, api: ApiAccess): string[] => [
+    api.requiredRole,
+    ...(api.alsoOpenTo ?? []).filter(open => path === open.path || path.startsWith(`${open.path}/`)).map(open => open.role)
+];
+
+/** Answers the request itself (403) unless the signed-in person holds one of the roles. */
+function holdsRole(request: IncomingMessage, response: ServerResponse, roles: string[]): boolean {
+    const held = rolesOf(request.headers.authorization);
+    if (roles.some(role => held.includes(role))) return true;
+    sendJson(response, 403, { error: `Accès réservé aux personnes qui ont le rôle ${roles.map(role => `« ${role} »`).join(' ou ')}` });
     return false;
 }

@@ -10,6 +10,7 @@ const tokenWith = (signature: string, roles: string[]): string =>
 const VALID = Buffer.from('good').toString('base64url');
 const paul = tokenWith('good', ['agent-editor']);
 const marie = tokenWith('good', ['offline_access']);
+const jean = tokenWith('good', ['resource-admin']);
 
 describe('the factory API behind sign-in', () => {
     let server: Server;
@@ -22,7 +23,8 @@ describe('the factory API behind sign-in', () => {
                 if (!keycloakAnswers) throw new Error('Keycloak injoignable');
                 return authorization?.endsWith(`.${VALID}`) ? 'valid' : 'invalid';
             },
-            requiredRole: 'agent-editor'
+            requiredRole: 'agent-editor',
+            alsoOpenTo: [{ role: 'resource-admin', path: '/api/tool-requests' }]
         });
         await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
         base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -50,6 +52,26 @@ describe('the factory API behind sign-in', () => {
             const response = await fetch(`${base}${path}`, { method, headers: { authorization: marie } });
             assert.equal(response.status, 403);
             assert.match(((await response.json()) as { error: string }).error, /agent-editor/);
+        }
+    });
+
+    it('serves the tool requests, and nothing else, to a signed-in person of the IT', async () => {
+        for (const [path, method] of [
+            ['/api/tool-requests', 'GET'],
+            ['/api/tool-requests/paie', 'PATCH']
+        ] as const) {
+            assert.equal((await fetch(`${base}${path}`, { method, headers: { authorization: jean } })).status, 200);
+            assert.equal((await fetch(`${base}${path}`, { method, headers: { authorization: paul } })).status, 200);
+            const refused = await fetch(`${base}${path}`, { method, headers: { authorization: marie } });
+            assert.equal(refused.status, 403);
+            assert.match(((await refused.json()) as { error: string }).error, /agent-editor.*resource-admin/);
+        }
+        for (const [path, method] of [
+            ['/api/agents', 'GET'],
+            ['/api/tool-requests-archive', 'GET'],
+            ['/mcp', 'POST']
+        ] as const) {
+            assert.equal((await fetch(`${base}${path}`, { method, headers: { authorization: jean } })).status, 403);
         }
     });
 

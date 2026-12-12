@@ -94,8 +94,11 @@ The group `agent-creators` and the roles `governance` and `resource-owner` are r
   then lists the agent and its deployment only to a person holding one of these roles, in addition to the rule on
   groups. The assistant carries `roles: agent-editor` and no `groups` annotation. A `resource-admin` applies and
   deletes company tools, and nothing else.
-- **Factory**: `/api` and `/mcp` refuse a person's token without the role `agent-editor` (403). Only a
-  `platform-admin` changes the assistant; an `agent-editor` reads it.
+- **Factory**: `/api` and `/mcp` refuse a person's token without the role `agent-editor` (403). The tool requests
+  (`/api/tool-requests`) also answer a `resource-admin`: the IT follows them without creating agents. The factory
+  UI reads the roles of the same token: it shows a `resource-admin` the tool requests alone, and a person with
+  neither role one page saying the factory is reserved for the agent creators. Only a `platform-admin` changes the
+  assistant; an `agent-editor` reads it.
 - **Vault**: a `resource-admin` writes the access of the company tools, and nothing else.
 - **Chat**: the link to the factory is offered to the holders of `agent-editor`.
 

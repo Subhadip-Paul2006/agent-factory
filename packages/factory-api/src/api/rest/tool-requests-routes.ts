@@ -6,8 +6,8 @@ const TOOL_REQUEST = /^\/api\/tool-requests\/([^/]+)$/;
 
 type Response = Parameters<RequestHandler>[1];
 
-// Anyone follows the requested tools, makes one more precise and says where it stands; 503 when the agent registry,
-// which keeps them, does not answer.
+// An agent creator or a person of the IT follows the requested tools, makes one more precise and says where it stands;
+// 503 when the agent registry, which keeps them, does not answer.
 export function createToolRequestsHandler(followToolRequests: FollowToolRequests): RequestHandler {
     return async (request, response) => {
         const path = pathOf(request);

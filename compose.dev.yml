@@ -47,7 +47,8 @@ services:
       dev-llm-proxy:
         condition: service_healthy
 
-  # http://localhost:8081 (npm run stack:up).
+  # http://localhost:8081 (npm run stack:up). FACTORY_UI_PORT moves the host port only, to start a second stack
+  # beside this one: Keycloak accepts the sign-in of the factory on http://localhost:8081 alone.
   factory-ui:
     ports:
       - "127.0.0.1:${FACTORY_UI_PORT:-8081}:8080"
@@ -276,6 +277,9 @@ services:
     volumes:
       - ./packages/iam-keycloak/realm-agents.json:/opt/keycloak/data/import/realm-agents.json:ro
       - ./packages/iam-keycloak/themes/platform:/opt/keycloak/themes/platform:ro
+    # KEYCLOAK_PORT moves the host port only, for a second stack whose scenarios run inside its own network. The
+    # address the tokens are issued for stays keycloak.chat.local:8180: a browser signs in to the stack that holds
+    # the default port.
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
     networks:

@@ -4,9 +4,16 @@ import { CompanyToolPage } from '../features/company-tool/index.ts';
 import { EvaluationPage } from '../features/evaluation/index.ts';
 import { HomePage } from '../features/home/index.ts';
 import { McpServersPage } from '../features/mcp-servers/index.ts';
+import { ToolRequestsPage } from '../features/tool-requests/index.ts';
 import { WorkspacePage } from '../features/workspace/index.ts';
+import type { Access } from '../shared/model/session.tsx';
+import { ReservedPage } from './reserved-page.tsx';
 
-export type Page = { path: string; titleKey: 'home.title' | 'agents.title' | 'tools.title' | 'workspace.title' | 'evaluation.title'; Component: ComponentType };
+export type Page = {
+    path: string;
+    titleKey: 'home.title' | 'agents.title' | 'tools.title' | 'workspace.title' | 'evaluation.title' | 'toolRequests.title' | 'reserved.title';
+    Component: ComponentType;
+};
 
 export const PAGES: Page[] = [
     { path: '/', titleKey: 'home.title', Component: HomePage },
@@ -23,8 +30,13 @@ const EVALUATION_ADDRESS = /^\/agents\/[^/]+\/evaluation$/;
 const TOOL_PAGE: Page = { path: '/mcp-servers', titleKey: 'tools.title', Component: CompanyToolPage };
 const TOOL_ADDRESS = /^\/tools\/[^/]+$/;
 
-/** An unknown address shows the home page. */
-export function pageAt(path: string): Page {
+const TOOL_REQUESTS_PAGE: Page = { path: '/', titleKey: 'toolRequests.title', Component: ToolRequestsPage };
+const RESERVED_PAGE: Page = { path: '/', titleKey: 'reserved.title', Component: ReservedPage };
+
+/** An unknown address shows the home page; a person without the whole factory gets their one page at any address. */
+export function pageAt(path: string, access: Access): Page {
+    if (access === 'tool-requests') return TOOL_REQUESTS_PAGE;
+    if (access === 'none') return RESERVED_PAGE;
     if (WORKSPACE_ADDRESS.test(path)) return WORKSPACE_PAGE;
     if (EVALUATION_ADDRESS.test(path)) return EVALUATION_PAGE;
     if (TOOL_ADDRESS.test(path)) return TOOL_PAGE;
