@@ -30,7 +30,7 @@
       {
         "id": "platformAdmin",
         "name": "Platform admin",
-        "description": "Maintains the platform: changes the creation assistant, sees and withdraws any agent"
+        "description": "Maintains the platform, with the rights of an agent creator and of the IT"
       }
     ],
     "softwareSystems": [
@@ -142,7 +142,7 @@
       {
         "from": "platformAdmin",
         "to": "factoryUi",
-        "description": "Changes the assistant and withdraws agents with",
+        "description": "Browses and prepares agents, as a creator, with",
         "technology": "Browser"
       },
       {
