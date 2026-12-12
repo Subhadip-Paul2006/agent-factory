@@ -28,7 +28,8 @@
     "fix": "scripts/fix.sh",
     "adr:compact": "node .claude/skills/compact-adrs/scripts/adr-compact.mjs",
     "architecture:baseline": "node scripts/architecture/check.mjs --update-baseline",
-    "landing:serve": "node scripts/landing-serve.mjs"
+    "landing:serve": "node scripts/landing-serve.mjs",
+    "docs:review": "scripts/docs-review.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
