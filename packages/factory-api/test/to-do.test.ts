@@ -3,7 +3,14 @@ import { describe, it } from 'node:test';
 import { toDoOf } from '../src/modules/agents/domain/to-do.ts';
 import type { Agent } from '../src/modules/agents/index.ts';
 
-const agent = (name: string, state: Agent['state'], marks: Partial<Agent> = {}): Agent => ({ name, state, waitsFor: [], blockedBy: [], ...marks });
+const agent = (name: string, state: Agent['state'], marks: Partial<Agent> = {}): Agent => ({
+    name,
+    state,
+    hasWorkspace: true,
+    waitsFor: [],
+    blockedBy: [],
+    ...marks
+});
 
 describe('à faire', () => {
     it('demande de changer un agent bloqué par un outil refusé, sans le dire aussi en attente', () => {
