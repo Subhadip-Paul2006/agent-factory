@@ -139,9 +139,13 @@ function AgentRows({ agents, nameDirection, stateDirection, onSort, onDeclareRea
                 {agents.map(agent => (
                     <TableRow key={agent.name} data-agent={agent.name}>
                         <TableCell className="font-medium">
-                            <a className="underline" href={workspaceLinkOf(agent.name)} aria-label={t('agents.openWorkspaceOf', { name: agent.name })}>
-                                {agent.name}
-                            </a>
+                            {agent.hasWorkspace ? (
+                                <a className="underline" href={workspaceLinkOf(agent.name)} aria-label={t('agents.openWorkspaceOf', { name: agent.name })}>
+                                    {agent.name}
+                                </a>
+                            ) : (
+                                agent.name
+                            )}
                         </TableCell>
                         <TableCell className="space-x-2">
                             <ToneBadge tone={TONES[agent.state]} data-role="agent-state">
