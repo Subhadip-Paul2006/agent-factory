@@ -78,6 +78,7 @@ Paul's token.
 | `npm run ci:check` | dependencies and `npm run check`, without the stack (CI `check` job) |
 | `npm run ci:stack` | every scenario on one fresh stack: full run, `@slow`, browser proofs (CI `scenarios` job) |
 | `npm run spec:status` | progress of the epics (`design/status.md`) |
+| `npm run docs:review` | review one unit of the documentation with the agent `.github/agents/docs-reviewer.yaml` and print the issues it would file, without filing any (`ANTHROPIC_API_KEY` in `.env`); the `docs-review` workflow, started by hand (`gh workflow run docs-review`), files them, one unit per run, with the repository secret `ANTHROPIC_API_KEY`; its `dry-run` input only reports them |
 
 ## Agent states
 
@@ -95,7 +96,6 @@ the factory does not offer to open the chat (test service `factory-api-without-c
 ## Company tools
 
 The IT prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (kind added by
-| `npm run docs:review` | review one unit of the documentation with the agent `.github/agents/docs-reviewer.yaml` and print the issues it would file, without filing any (`ANTHROPIC_API_KEY` in `.env`); the `docs-review` workflow, started by hand (`gh workflow run docs-review`), files them, one unit per run, with the repository secret `ANTHROPIC_API_KEY`; its `dry-run` input only reports them |
 `packages/agent-registry/internal/companytool`, table `fabrique.company_tools`): `spec.title`, `spec.description`,
 `spec.toolset` (one Docker Agent toolset, each value it needs written `${env.NAME}`) and the annotation
 `la-fabrique.github.io/groups` (the teams that may build with it). It enters the values in OpenBao, in the kv v2 mount
