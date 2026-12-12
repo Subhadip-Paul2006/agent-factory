@@ -10,8 +10,6 @@ import { pageAt } from './pages.ts';
 export function App() {
     const { t } = useTranslation();
     const session = useSession();
-    // Each page is its own address, loaded in full: the factory has too few screens to need a router.
-    const page = pageAt(window.location.pathname);
     if (session.status === 'loading') return <Loading>{t('session.signingIn')}</Loading>;
     if (session.status === 'error')
         return (
@@ -22,9 +20,11 @@ export function App() {
                 </Button>
             </div>
         );
+    // Each page is its own address, loaded in full: the factory has too few screens to need a router.
+    const page = pageAt(window.location.pathname, session.access);
     return (
         <MeContext.Provider value={session.me}>
-            <Layout page={page}>
+            <Layout page={page} menu={session.access === 'factory'}>
                 <page.Component />
             </Layout>
         </MeContext.Provider>

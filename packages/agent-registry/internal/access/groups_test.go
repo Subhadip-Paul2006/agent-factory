@@ -18,6 +18,7 @@ func TestCheckGroups(t *testing.T) {
 		{"one group", map[string]string{GroupsAnnotation: "hr"}, true, "hr"},
 		{"groups are stored without blanks", map[string]string{GroupsAnnotation: " hr , payroll,"}, true, "hr,payroll"},
 		{"an annotation naming no group is refused", map[string]string{GroupsAnnotation: " , "}, false, ""},
+		{"an annotation naming no role is refused", map[string]string{RolesAnnotation: ""}, false, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -30,5 +31,15 @@ func TestCheckGroups(t *testing.T) {
 				t.Errorf("stored %q, want %q", agent.Metadata.Annotations[GroupsAnnotation], c.stored)
 			}
 		})
+	}
+}
+
+func TestCheckGroupsStoresRolesWithoutBlanks(t *testing.T) {
+	agent := &v1alpha1.Agent{Metadata: v1alpha1.ObjectMeta{Name: "assistant", Annotations: map[string]string{RolesAnnotation: " agent-editor , "}}}
+	if err := CheckGroups(context.Background(), agent); err != nil {
+		t.Fatal(err)
+	}
+	if got := agent.Metadata.Annotations[RolesAnnotation]; got != "agent-editor" {
+		t.Errorf("stored %q", got)
 	}
 }

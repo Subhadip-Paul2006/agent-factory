@@ -1,9 +1,9 @@
 // The company's IT, outside the factory: it prepares the company tools in the agent registry, for some teams, and
-// enters their access in the vault. The test runner stands in for it.
-import { applyAsCompany, removeCompanyTool, removeScenarioCompanyTools } from './agent-registry.ts';
+// enters their access in the vault. The test runner stands in for Jean, who holds the resource-admin role.
+import { applyAsIt, removeCompanyTool, removeScenarioCompanyTools } from './agent-registry.ts';
+import { itTokenFor } from './oidc.ts';
 
 const vaultUrl = process.env.VAULT_URL ?? 'http://localhost:8200';
-const itVaultToken = process.env.IT_VAULT_TOKEN ?? 'dev-it-vault-token';
 const COMPANY_TOOLS_MOUNT = 'company-tools';
 const TEAMS = 'la-fabrique.github.io/groups';
 
@@ -20,7 +20,7 @@ export type CompanyTool = { name: string; title: string; description: string; to
 
 export async function prepareCompanyTool(tool: CompanyTool, teams: string[]): Promise<void> {
     const { name, title, description, toolset } = tool;
-    await applyAsCompany({ kind: 'CompanyTool', metadata: { name, annotations: { [TEAMS]: teams.join(',') } }, spec: { title, description, toolset } });
+    await applyAsIt({ kind: 'CompanyTool', metadata: { name, annotations: { [TEAMS]: teams.join(',') } }, spec: { title, description, toolset } });
 }
 
 /** A validated MCP server is a company tool the IT prepared for the HR team, where the scenarios put Paul. */
@@ -55,9 +55,22 @@ export async function removeScenarioTools(): Promise<void> {
     enteredByScenarios.clear();
 }
 
-const vault = (method: string, path: string, body?: string): Promise<Response> =>
+// The vault gives Jean a short-lived token of its own against his Keycloak token: one sign-in per call, as the
+// scenarios make few of them.
+async function vaultTokenOfIt(): Promise<string> {
+    const response = await fetch(`${vaultUrl}/v1/auth/jwt/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ role: 'resource-admin', jwt: await itTokenFor('jean', 'openbao') })
+    });
+    const token = response.ok ? ((await response.json()) as { auth?: { client_token?: string } }).auth?.client_token : undefined;
+    if (token === undefined) throw new Error(`vault: sign-in of the IT refused: HTTP ${response.status}`);
+    return token;
+}
+
+const vault = async (method: string, path: string, body?: string): Promise<Response> =>
     fetch(`${vaultUrl}/v1/${COMPANY_TOOLS_MOUNT}/${path}`, {
         method,
-        headers: { 'x-vault-token': itVaultToken, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        headers: { 'x-vault-token': await vaultTokenOfIt(), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         ...(body === undefined ? {} : { body })
     });

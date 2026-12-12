@@ -137,6 +137,10 @@
         "expired": "session expirée",
         "unavailable": "Factory indisponible : {{reason}}"
     },
+    "reserved": {
+        "title": "Réservé aux créateurs d'agents",
+        "lead": "Votre compte ne permet pas de créer des agents. Vous pouvez toujours utiliser les agents publiés dans le chat ; pour en créer un, demandez le rôle de créateur d'agents aux personnes qui maintiennent la plateforme."
+    },
     "evaluation": {
         "title": "Évaluation",
         "lead": "Les exemples de l’agent « {{name}} » : la question posée, ce que la réponse doit dire, et si sa dernière définition le dit.",

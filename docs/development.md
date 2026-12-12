@@ -37,26 +37,59 @@ OpenBao and agent registry. They are in the `chat` Compose profile: `stack:up` s
 ### Who sees what (development realm `agents`)
 
 Each person signs in with their username as password. The chat offers an agent only to the members of the groups
-of its `la-fabrique.github.io/groups` annotation (to everyone without it), and shows the link to the factory
-(`chat-app-links` config, labels in `chat-company-locale-*`) to `agent-creators` only.
+of its `la-fabrique.github.io/groups` annotation (to everyone without it) who hold one of the realm roles of its
+`la-fabrique.github.io/roles` annotation (to any role without it). It shows the link to the factory (`chat-app-links`
+config, labels in `chat-company-locale-*`) to everyone, as it reserves a link by group only: the factory API answers
+403 to a person without the role `agent-editor`, and the factory shows that person one page saying it is reserved for
+the agent creators. A person of the IT (`resource-admin`) gets the tool requests alone.
 
-| Person | Group | Sees in the chat |
-|---|---|---|
-| `paul` | `agent-creators`, `human-resources` | the assistant, the link to the factory, the agents for everyone or `human-resources` |
-| `julie` | `agent-creators`, `sales` | the assistant, the link to the factory, the agents for everyone; no company tool |
-| `marie`, `jeanne` | `human-resources` | the agents for `human-resources` or everyone |
-| `jean` | `it` | the agents for `it` or everyone |
+| Person | Group | Role | Sees in the chat |
+|---|---|---|---|
+| `paul` | `human-resources` | `agent-editor` | the assistant, the agents for everyone or `human-resources` |
+| `julie` | `sales` | `agent-editor` | the assistant, the agents for everyone; no company tool |
+| `marie`, `jeanne` | `human-resources` | none | the agents for `human-resources` or everyone |
+| `jean` | `it` | `resource-admin` | the agents for `it` or everyone |
+| `alice` | `it` | `platform-admin` | the assistant, the agents for `it` or everyone |
+
+### Roles of the platform
+
+A realm role says what its holder may do on the platform; a group only names a team of the company, hence on which
+objects the role applies. A person's role is named `<entity>-<level>`: the entity is an agent, a resource (a company
+tool, with its access) or the platform; the level is `viewer`, `editor` or `admin`, each holding the one below.
+
+| Role | Held by | Right | Status |
+|---|---|---|---|
+| `agent-publisher` | services | change the agent registry, call the deployer and the evaluator | in place |
+| `agent-editor` | agent creators | use the assistant and the factory: create, evaluate, publish and delete agents | in place |
+| `resource-admin` | people of the IT | prepare the company tools: declare and withdraw them, choose their teams, enter their access | in place |
+| `platform-admin` | people who maintain the platform | change the assistant, see and withdraw any agent; holds the two roles above | in the realm, as a composite of the two roles above; nothing gives it a right of its own yet |
+| `agent-viewer`, `agent-admin`, `resource-viewer`, `resource-editor` | nobody | none: names kept for a later need | kept for later |
+
+Any change to these roles is reported here. Who reads them:
+
+| Where | Rule |
+|---|---|
+| agent registry | an agent annotated `la-fabrique.github.io/roles` is listed only to the holders of one of these roles, on top of the rule of its groups: the assistant carries `agent-editor` and no group; a `resource-admin` applies and deletes the `CompanyTool` resources, and nothing else |
+| factory-api | `/api` and `/mcp` answer 403 to a token without `agent-editor`; the tool requests (`/api/tool-requests`) also answer a token with `resource-admin` |
+| factory-ui | reads the roles of the same token: the whole factory with `agent-editor`, the tool requests alone with `resource-admin`, a "reserved" page otherwise |
+| OpenBao | a Keycloak token issued for the vault that carries `resource-admin` signs in (`auth/jwt`, role `resource-admin`) and writes or removes the access of the company tools, without reading it |
+
+A person of the IT has no web app yet: in development, the public client `company-tools-cli` gives them a token
+against their password, for the agent registry (scope `agent-registry`) or the vault (scope `openbao`).
 
 The agent registry requires a Keycloak token on every call (audience `agent-registry`). The chat exchanges the
 person's token for it; factory-api gets one by client credentials with its client `factory-api`, the agent deployer
-with its client `agent-deployer`, and `scripts/agent-runtime.sh` with `agent-publisher`: all hold the realm role
-`agent-publisher`, which applies, deletes and sees every agent. The agent deployer requires a token with that role for
+with its client `agent-deployer`, and `scripts/agent-runtime.sh` with `agent-publisher` to declare the assistant: all
+hold the realm role `agent-publisher`, which applies, deletes and sees every agent. The script prepares the company
+tools as `jean`, with his `resource-admin` role. The agent deployer requires a token with that role for
 the audience `agent-deployer` (optional scope of `factory-api` and `agent-publisher`). The agent evaluator requires a
 token with that role and no person behind it, for the audience `agent-evaluator` (optional scope of `factory-api`
 only). `dev-test-agent` reads the
-registry as a person (`paul` by default) or as `agent-publisher`, and the deployer as `agent-publisher`.
+registry as a person (`paul` by default) or as `agent-publisher`, prepares the company tools as `jean`, and calls the
+deployer as `agent-publisher`.
 
-factory-api requires the person's token on `/api` and on the assistant's tools (`/mcp`), audience `factory-api`. The
+factory-api requires the person's token on `/api` and on the assistant's tools (`/mcp`), audience `factory-api`, with
+the realm role `agent-editor`. The
 factory UI gets it through its client `factory-ui`. The assistant declares `la-fabrique.github.io/person-audience:
 factory-api`: the chat exchanges the person's token for the `factory-api` scope (optional scope of `chat-api`) and
 sends it in `X-Forwarded-Access-Token` on each run; the assistant's `mcp` toolset relays it as `Authorization`, which
@@ -95,7 +128,7 @@ the factory does not offer to open the chat (test service `factory-api-without-c
 
 ## Company tools
 
-The IT prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (kind added by
+A person of the IT (realm role `resource-admin`) prepares each company tool outside the factory, as a `CompanyTool` of the agent registry (kind added by
 `packages/agent-registry/internal/companytool`, table `fabrique.company_tools`): `spec.title`, `spec.description`,
 `spec.toolset` (one Docker Agent toolset, each value it needs written `${env.NAME}`) and the annotation
 `la-fabrique.github.io/groups` (the teams that may build with it). It enters the values in OpenBao, in the kv v2 mount
@@ -115,7 +148,8 @@ A definition's toolset that carries access (type `mcp`, `api`, `openapi`, `a2a`,
 an environment) must copy a company tool exactly, except `tools` and `instruction`; otherwise it is refused, as a key
 of its own when a header or environment value names no variable. Publishing checks again that each tool is still
 prepared and that each of its variables has a value in OpenBao. Which agents use a tool is read from the last accepted
-definitions. The scenarios stand in for the IT with `dev-it-vault-token` (writes and deletes, never reads).
+definitions. The scenarios stand in for the IT as `jean`: his Keycloak token signs in to OpenBao (writes and deletes,
+never reads).
 
 The IT withdraws a tool by deleting its `CompanyTool`. On each publication, factory-api records the agent's company
 tools in `.published/<agent>` of the definitions volume, outside every workspace. Every
@@ -142,7 +176,7 @@ for one of the creator's teams (read from the token), otherwise "name taken", sa
 | Change | Who | Effect |
 |---|---|---|
 | request | the assistant | the agent waits for the tool; its ready mark is erased and it cannot be declared ready until the tool is validated |
-| `requested` → `being-built` → `refused` → `requested` | anyone, in the factory (`PATCH /api/tool-requests/<name>`) | a refused tool blocks the agents waiting for it |
+| `requested` → `being-built` → `refused` → `requested` | an agent creator, in the factory (`PATCH /api/tool-requests/<name>`) | a refused tool blocks the agents waiting for it |
 | validation | the IT, by applying the `CompanyTool` with its toolset and its teams, without the label | the agents stop waiting; Paul declares them ready again |
 
 The scenarios remove every labelled tool, every tool annotated `la-fabrique.github.io/applied-by-scenario` (what the
@@ -333,6 +367,11 @@ The agents the agent deployer runs live beside the platform, in its own Compose 
 platform, then `apply` (declares the External runtime, the company tools and the assistant to the registry, http://localhost:12122); stop order is the reverse. Two
 networks: `agents` (the agents, the assistant, and `dev-llm-proxy` they call; the chat joins it) and `control` (the agent deployer and the Docker proxy only:
 an agent never reaches the proxy). The platform adds `evaluator-docker` (agent-evaluator and `evaluator-docker-proxy` only). `stack:up`, `stack:down`, `stack:verify` and `factory-ui:e2e` follow this order.
+
+A second stack starts beside a running one when its host ports are moved, in the shell or in `.env`: `KEYCLOAK_PORT`,
+`FACTORY_UI_PORT`, `DEV_LLM_PROXY_PORT`, `AGENT_REGISTRY_PORT`, `OPENBAO_PORT`. They move the host port only: the scenarios, which run
+inside the stack's network, and `scripts/agent-runtime.sh` follow them. Signing in from a browser works on the default
+ports alone, as Keycloak issues its tokens for `keycloak.chat.local:8180` and accepts the factory on `localhost:8081`.
 
 By default, the assistant talks to the LLM mock; `compose.real-llm.yml`, on top of `compose.dev.yml`, connects it to
 Anthropic's API.

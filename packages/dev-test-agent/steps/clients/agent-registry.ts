@@ -1,7 +1,8 @@
 // The test runner stands in for the company's chat: it reads the agents it offers to a person from the agent registry,
 // with that person's token, the token of each agent from the vault, and talks to the agent over AG-UI at the address
-// its deployment gives. What a scenario reads or declares as the company, it does as the company's publisher.
-import { personTokenFor, publisherToken, registryTokenOf } from './oidc.ts';
+// its deployment gives. What a scenario reads or declares as the company, it does as the company's publisher, apart
+// from the company tools: a person of the IT prepares and withdraws them.
+import { itTokenFor, personTokenFor, publisherToken, registryTokenOf } from './oidc.ts';
 
 const registryUrl = process.env.AGENT_REGISTRY_URL ?? 'http://localhost:12122';
 const vaultUrl = process.env.VAULT_URL ?? 'http://localhost:8200';
@@ -15,11 +16,17 @@ const PUBLISHED_AGENT_PORT = 8084;
 /** Who reads the registry when a step names no one: Paul, who builds the agents, as everyone else does. */
 export const SOMEONE = 'paul';
 
-/** A person of the development realm, by username, or the company's publisher. */
+/** A person of the development realm, by username, the company's publisher, or the IT. */
 type Caller = string;
 const PUBLISHER = 'publisher';
+const IT = 'it';
+// Jean holds the resource-admin role, which only lets him change the company tools.
+const IT_PERSON = 'jean';
 
-const registryBearerOf = (caller: Caller): Promise<string> => (caller === PUBLISHER ? publisherToken(PUBLISHER) : registryTokenOf(caller));
+function registryBearerOf(caller: Caller): Promise<string> {
+    if (caller === PUBLISHER) return publisherToken(PUBLISHER);
+    return caller === IT ? itTokenFor(IT_PERSON, 'agent-registry') : registryTokenOf(caller);
+}
 
 type Resource = {
     metadata?: { name?: string; annotations?: Record<string, string> };
@@ -78,16 +85,16 @@ export async function listRegistryRuntimeTypes(): Promise<string[]> {
 const APPLIED_BY_SCENARIO = 'la-fabrique.github.io/applied-by-scenario';
 const TOOL_STATE = 'la-fabrique.github.io/tool-state';
 
-/** Applies a resource as the company's publisher, marked as the scenario's own so that the next scenario removes it. */
-export async function applyAsCompany(resource: {
-    kind: string;
+/** Applies a company tool as the IT, marked as the scenario's own so that the next scenario removes it. */
+export async function applyAsIt(resource: {
+    kind: 'CompanyTool';
     metadata: { name: string; annotations?: Record<string, string> };
     spec: unknown;
 }): Promise<void> {
     const { name, annotations } = resource.metadata;
     const response = await fetch(new URL('/v0/apply', registryUrl), {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${await registryBearerOf(PUBLISHER)}` },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${await registryBearerOf(IT)}` },
         body: JSON.stringify({ apiVersion: 'ar.dev/v1alpha1', ...resource, metadata: { name, annotations: { ...annotations, [APPLIED_BY_SCENARIO]: 'true' } } })
     });
     const body = (await response.json()) as { results?: { status?: string; error?: string }[] };
@@ -97,7 +104,7 @@ export async function applyAsCompany(resource: {
 
 /** Removes a company tool, as the IT withdraws it. */
 export async function removeCompanyTool(name: string): Promise<void> {
-    await registry('DELETE', `/v0/companytools/${encodeURIComponent(name)}/latest`);
+    await registry('DELETE', `/v0/companytools/${encodeURIComponent(name)}/latest`, IT);
 }
 
 /** Removes the tools requested and the company tools prepared by scenarios: the company's own tools stay. */

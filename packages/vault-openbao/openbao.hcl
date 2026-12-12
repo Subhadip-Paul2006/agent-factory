@@ -1,6 +1,7 @@
 # Secrets vault of the development stack: holds the token of each published agent, at agent-tokens/<agent>, and the
 # access of each company tool, at company-tools/<tool>. The agent deployer writes the token when it starts the agent;
-# the company's chat reads it to call the agent. The IT enters the access of a tool; the factory only sees which
+# the company's chat reads it to call the agent. A person of the IT, signed in with Keycloak, enters the access of a
+# tool; the factory only sees which
 # values exist; the agent deployer reads them to start the agents that use the tool, the agent evaluator to evaluate
 # them.
 # Docs: https://openbao.org/docs/configuration/ (v2.7.3).
@@ -185,24 +186,29 @@ initialize "agent-evaluator" {
   }
 }
 
-# A known token with the IT's access to the company tools, for the test scenarios that stand in for the IT: it enters
-# and removes values without reading them.
-initialize "it" {
+# A person of the IT signs in with their Keycloak token and enters or removes the access of the company tools, without
+# reading it. The right comes from the realm role resource-admin, whatever the person's teams; the token must be issued
+# for the vault.
+initialize "resource-admin" {
   request "enter-company-tool-access" {
     operation = "update"
-    path      = "sys/policies/acl/it"
+    path      = "sys/policies/acl/resource-admin"
     data = {
       policy = "path \"company-tools/data/*\" { capabilities = [\"create\", \"update\"] }\npath \"company-tools/metadata/*\" { capabilities = [\"delete\"] }"
     }
   }
-  request "it-token" {
+  # Declared after the chat API's role: the jwt auth method is enabled and trusts Keycloak by then.
+  request "resource-admin-role" {
     operation = "update"
-    path      = "auth/token/create"
+    path      = "auth/jwt/role/resource-admin"
     data = {
-      id        = "dev-it-vault-token"
-      policies  = ["it"]
-      ttl       = "768h"
-      no_parent = true
+      role_type       = "jwt"
+      user_claim      = "sub"
+      bound_audiences = ["openbao"]
+      # A JSON pointer into the token: the role must be among the person's realm roles.
+      bound_claims   = { "/realm_access/roles" = ["resource-admin"] }
+      token_policies = ["resource-admin"]
+      token_ttl      = "5m"
     }
   }
 }

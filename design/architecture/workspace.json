@@ -26,6 +26,11 @@
         "id": "it",
         "name": "IT",
         "description": "Prepares the company tools: declares each one with its teams, enters its access, follows the tool requests"
+      },
+      {
+        "id": "platformAdmin",
+        "name": "Platform admin",
+        "description": "Maintains the platform, with the rights of an agent creator and of the IT"
       }
     ],
     "softwareSystems": [
@@ -120,6 +125,24 @@
         "from": "it",
         "to": "keycloak",
         "description": "Signs in with",
+        "technology": "Browser"
+      },
+      {
+        "from": "vault",
+        "to": "keycloak",
+        "description": "Checks the token and role of the IT against",
+        "technology": "OIDC, JWKS"
+      },
+      {
+        "from": "platformAdmin",
+        "to": "keycloak",
+        "description": "Signs in with",
+        "technology": "Browser"
+      },
+      {
+        "from": "platformAdmin",
+        "to": "factoryUi",
+        "description": "Browses and prepares agents, as a creator, with",
         "technology": "Browser"
       },
       {

@@ -1,7 +1,8 @@
 // Tokens of the development realm. A person signs in as in the chat's web app (authorization code with PKCE, public
-// client): the realm grants no password shortcut, so the runner fills in Keycloak's login form like a browser would.
-// The chat then exchanges that token for one the agent registry accepts; a publisher uses its service account. Paul
-// signs in to the factory through its own web app's client, whose token the factory API requires.
+// client): the web apps' clients grant no password shortcut, so the runner fills in Keycloak's login form like a
+// browser would. The chat then exchanges that token for one the agent registry accepts; a publisher uses its service
+// account. Paul signs in to the factory through its own web app's client, whose token the factory API requires. A
+// person of the IT signs in from a command line, with their password.
 import { createHash, randomBytes } from 'node:crypto';
 
 const issuer = process.env.OIDC_ISSUER ?? 'http://keycloak.chat.local:8180/realms/agents';
@@ -10,6 +11,7 @@ const CHAT_UI: WebApp = { id: 'chat-ui', redirect: 'http://localhost:5175/' };
 const FACTORY_UI: WebApp = { id: 'factory-ui', redirect: 'http://factory-ui:8080/' };
 const CHAT_API = { id: 'chat-api', secret: process.env.CHAT_API_CLIENT_SECRET ?? 'chat-api-dev-secret' };
 const PUBLISHER = { id: 'agent-publisher', secret: process.env.AGENT_PUBLISHER_SECRET ?? 'agent-publisher-dev-secret' };
+const IT_COMMAND_LINE = 'company-tools-cli';
 const REGISTRY_SCOPE = 'agent-registry';
 const DEPLOYER_SCOPE = 'agent-deployer';
 // Tokens of the development realm live five minutes: one is reused well within that.
@@ -112,3 +114,11 @@ export const deployerPublisherToken = cachedBy(async (_: 'publisher') =>
 
 /** What the factory's web app calls the factory API with once the person has signed in. */
 export const factoryTokenOf = cachedBy((username: string) => signIn(username, FACTORY_UI));
+
+/** What a person of the IT prepares the company tools with, in the agent registry or in the vault: their own token. */
+const itToken = cachedBy(async (who: `${string} ${ItAudience}`) => {
+    const [username = '', scope = ''] = who.split(' ');
+    return token({ grant_type: 'password', client_id: IT_COMMAND_LINE, username, password: username, scope }, `${username} of the IT for ${scope}`);
+});
+type ItAudience = typeof REGISTRY_SCOPE | 'openbao';
+export const itTokenFor = (username: string, audience: ItAudience): Promise<string> => itToken(`${username} ${audience}`);

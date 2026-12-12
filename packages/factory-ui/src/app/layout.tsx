@@ -14,18 +14,23 @@ function NavLink(props: ComponentProps<'a'>) {
     return <a {...props}>{props.children}</a>;
 }
 
-/** The screen fills the height under the header: each page scrolls its own content. */
-export function Layout({ page, children }: { page: Page; children: ReactNode }) {
+/**
+ * The screen fills the height under the header: each page scrolls its own content. menu: false for a person who
+ * gets one page only; the header still lets them sign out.
+ */
+export function Layout({ page, menu, children }: { page: Page; menu: boolean; children: ReactNode }) {
     const { t } = useTranslation();
     const me = useMe();
-    const { chatUrl } = useSettings();
+    const { chatUrl } = useSettings(menu);
     // The home page is reached by the logo, not by the menu.
-    const pages: ShellNavItem[] = PAGES.filter(item => item.path !== '/').map(item => ({
-        label: t(item.titleKey),
-        icon: ICONS[item.path],
-        link: <NavLink href={item.path} />,
-        active: item.path === page.path
-    }));
+    const pages: ShellNavItem[] = (menu ? PAGES : [])
+        .filter(item => item.path !== '/')
+        .map(item => ({
+            label: t(item.titleKey),
+            icon: ICONS[item.path],
+            link: <NavLink href={item.path} />,
+            active: item.path === page.path
+        }));
     // Without a configured chat, the factory leads nowhere: its entries are left out rather than shown inactive.
     const describe: ShellNavItem[] = chatUrl
         ? [{ label: t('describeNewAgent'), icon: <MessageSquarePlus />, link: <NavLink href={assistantLinkOf(chatUrl)} /> }]
