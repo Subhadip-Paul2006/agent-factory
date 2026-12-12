@@ -1,0 +1,57 @@
+name: docs-review
+
+# Started by hand only: each run reviews one unit of the documentation and costs LLM tokens.
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Report the issues but do not create them"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: mkdir -p .github/agents/.cache
+
+      # The cache is immutable: each run saves under its own key and restores the latest one.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .github/agents/.cache
+          key: docs-review-state-${{ github.run_id }}
+          restore-keys: docs-review-state-
+
+      # The action sets the version of Docker Agent: pinned by commit, v2.1.1 runs Docker Agent v1.167.0.
+      - uses: docker/docker-agent-action@575b646af298d4b14a9f8cf195951166c9332ccf # v2.1.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          agent: .github/agents/docs-reviewer.yaml
+          prompt: "${{ inputs.dry-run == true && 'DRY RUN: review one unit of the documentation as described in your instructions.' || 'Review one unit of the documentation as described in your instructions.' }}"
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github-token: ${{ github.token }}
+          # Only the calls the agent's definition allows run; the action approves every call by default.
+          yolo: "false"
+          extra-args: --safety restricted
+          timeout: 900
+
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .github/agents/.cache
+          key: docs-review-state-${{ github.run_id }}
