@@ -11,12 +11,21 @@ platform=$(docker compose config --format json | node -e 'let s="";process.stdin
 runtime=(docker compose -p "$platform-runtime" -f compose.runtime.yml)
 agents="$platform-runtime_agents"
 
-# Declares as the company's pipelines do: with the service account of the development realm's agent-publisher client,
-# the only role the registry lets change it.
+# A token of the development realm for the agent registry, from the form fields of the grant.
+registry_token() {
+  curl -fsS "http://localhost:${KEYCLOAK_PORT:-8180}/realms/agents/protocol/openid-connect/token" -d scope=agent-registry "$@" |
+    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).access_token))'
+}
+
+# Declares the assistant as the company's pipelines do: with the service account of the agent-publisher client, the
+# only role the registry lets change an agent.
 publisher_token() {
-  curl -fsS "http://localhost:8180/realms/agents/protocol/openid-connect/token" \
-    -d grant_type=client_credentials -d client_id=agent-publisher -d client_secret=agent-publisher-dev-secret \
-    -d scope=agent-registry | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).access_token))'
+  registry_token -d grant_type=client_credentials -d client_id=agent-publisher -d client_secret=agent-publisher-dev-secret
+}
+
+# Prepares the company tools as the IT does: Jean signs in, and his resource-admin role lets him change them.
+it_token() {
+  registry_token -d grant_type=password -d client_id=company-tools-cli -d username=jean -d password=jean
 }
 
 # The registry answers 200 even when it refuses a document: the refusal is in its results.
@@ -40,7 +49,7 @@ down)
   docker network rm "$agents" >/dev/null 2>&1 || true
   ;;
 apply)
-  token=$(publisher_token)
+  token=$(it_token)
   # The MCP servers the IT has prepared for the HR team, as it would declare them: the toolset is the one the
   # assistant copies into a definition. Their hosts resolve to nothing that serves MCP.
   for server in rh-documents:"Documents RH":"Les accords et le règlement RH" calendrier-equipe:"Calendrier d'équipe":"Les absences de l'équipe"; do
@@ -63,6 +72,7 @@ spec:
       transport_type: streamable
 YAML
   done
+  token=$(publisher_token)
   # One document per call: the registry applies only the first one of a multi-document body.
   awk -v RS='\n---\n' -v ORS='\0' 1 packages/builder-assistant/agent-registry.yaml |
     while IFS= read -r -d '' document; do apply <<<"$document"; done

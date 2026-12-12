@@ -64,7 +64,7 @@ describe('the company tools of a team', () => {
 
     it('gives a creator the tools of his teams only', async () => {
         assert.deepEqual(
-            (await catalog.ofTeams(['agent-creators', 'human-resources'])).map(tool => tool.name),
+            (await catalog.ofTeams(['sales', 'human-resources'])).map(tool => tool.name),
             ['leave-balances', 'rh-documents']
         );
     });

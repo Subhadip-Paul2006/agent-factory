@@ -13,7 +13,7 @@ services:
       # Client of the development realm, with the agent-publisher role.
       FACTORY_API_CLIENT_ID: factory-api
       FACTORY_API_CLIENT_SECRET: factory-api-dev-secret
-      # Groups of the development realm; agent-creators is left out: only the assistant is for them.
+      # Teams of the development realm an agent may be published for.
       AGENT_GROUPS: human-resources,it,executive-committee
       OPENBAO_URL: http://openbao:8200
       # Created by packages/vault-openbao/openbao.hcl, with the factory-api policy.
@@ -50,7 +50,7 @@ services:
   # http://localhost:8081 (npm run stack:up).
   factory-ui:
     ports:
-      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:${FACTORY_UI_PORT:-8081}:8080"
     # The texts, mounted over those of the image: a language is added or a text fixed without a new build.
     volumes:
       - ./packages/factory-ui/public/locales:/usr/share/nginx/html/locales:ro
@@ -228,7 +228,7 @@ services:
         condition: service_healthy
     # Published for the scenarios run from the host: they select the LLM replies (PUT /scenario).
     ports:
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:${DEV_LLM_PROXY_PORT:-8082}:8080"
     # The agents the deployer runs reach the LLM through this proxy. The development MCP servers declared in the
     # agent registry do not exist: their names resolve here, where nothing listens on their port, so that a published
     # agent fails at once to reach them; a lookup the host's resolver leaves unanswered costs every turn half a minute.
@@ -277,7 +277,7 @@ services:
       - ./packages/iam-keycloak/realm-agents.json:/opt/keycloak/data/import/realm-agents.json:ro
       - ./packages/iam-keycloak/themes/platform:/opt/keycloak/themes/platform:ro
     ports:
-      - "127.0.0.1:8180:8180"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
     networks:
       default:
         aliases:
@@ -293,7 +293,8 @@ services:
       retries: 3
 
 configs:
-  # The chat's link to the factory, for the agent creators only: they alone see the assistant in the chat too.
+  # The chat's link to the factory. The chat reserves a link by group only, and the right to use the factory is a
+  # realm role: the link is shown to everyone, and the factory refuses a person who is not an agent creator.
   chat-app-links:
     content: |
       [
@@ -301,8 +302,7 @@ configs:
           "label": { "key": "appLinks.factory", "fallback": "Agent factory" },
           "url": "${FACTORY_UI_URL:-http://localhost:8081}/",
           "icon": "factory",
-          "newTab": true,
-          "groups": ["agent-creators"]
+          "newTab": true
         }
       ]
   chat-company-locale-en:

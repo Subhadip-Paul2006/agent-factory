@@ -13,29 +13,31 @@
   "roles": {
     "realm": [
       {
-        "name": "resource-owner",
-        "description": "Declares and manages their own resources (agents, connectors)"
+        "name": "agent-editor",
+        "description": "Uses the assistant and the factory: creates, evaluates, publishes and deletes agents"
       },
       {
-        "name": "governance",
-        "description": "Supervises resources and approvals"
+        "name": "resource-admin",
+        "description": "Prepares the company tools: declares and withdraws them, chooses their teams, enters their access"
+      },
+      {
+        "name": "platform-admin",
+        "description": "Maintains the platform; holds the rights of an agent editor and of a resource admin",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "agent-editor",
+            "resource-admin"
+          ]
+        }
       },
       {
         "name": "agent-publisher",
-        "description": "Declares, changes and removes agents in the agent registry, and sees all of them"
+        "description": "For services only: declares, changes and removes agents in the agent registry, and sees all of them"
       }
     ]
   },
   "groups": [
-    {
-      "name": "agent-creators",
-      "path": "/agent-creators",
-      "attributes": {
-        "displayName": [
-          "Agent creators"
-        ]
-      }
-    },
     {
       "name": "executive-committee",
       "path": "/executive-committee",
@@ -115,9 +117,6 @@
           "temporary": false
         }
       ],
-      "realmRoles": [
-        "resource-owner"
-      ],
       "groups": [
         "/human-resources"
       ]
@@ -138,24 +137,9 @@
       ],
       "groups": [
         "/it"
-      ]
-    },
-    {
-      "username": "governance",
-      "enabled": true,
-      "email": "governance@example.com",
-      "emailVerified": true,
-      "firstName": "Governance",
-      "lastName": "Demo",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "governance",
-          "temporary": false
-        }
       ],
       "realmRoles": [
-        "governance"
+        "resource-admin"
       ]
     },
     {
@@ -173,8 +157,10 @@
         }
       ],
       "groups": [
-        "/agent-creators",
         "/human-resources"
+      ],
+      "realmRoles": [
+        "agent-editor"
       ]
     },
     {
@@ -192,8 +178,31 @@
         }
       ],
       "groups": [
-        "/agent-creators",
         "/sales"
+      ],
+      "realmRoles": [
+        "agent-editor"
+      ]
+    },
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@example.com",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/it"
+      ],
+      "realmRoles": [
+        "platform-admin"
       ]
     },
     {
@@ -225,7 +234,7 @@
     {
       "clientId": "chat-ui",
       "name": "chat-ui",
-      "description": "Chat web app: public client, authorization code with PKCE. The user's token targets the chat API (aud chat-api) and carries their groups, for the links to other apps.",
+      "description": "Chat web app: public client, authorization code with PKCE. The user's token targets the chat API (aud chat-api) and carries their groups and their realm roles.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -291,7 +300,7 @@
     {
       "clientId": "factory-ui",
       "name": "factory-ui",
-      "description": "Factory web app: public client, PKCE. The person's token targets the factory API (aud factory-api) and carries their groups, for the tools of their teams. http://factory-ui:8080 is the origin seen by the e2e browser.",
+      "description": "Factory web app: public client, PKCE. The person's token targets the factory API (aud factory-api) and carries their groups, for the tools of their teams, and their realm roles: the factory API requires agent-editor.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
@@ -396,6 +405,25 @@
       "optionalClientScopes": [
         "agent-registry",
         "agent-deployer"
+      ]
+    },
+    {
+      "clientId": "company-tools-cli",
+      "name": "company-tools-cli",
+      "description": "Command line of the IT, in development only: a person signs in with their password, for the agent registry (agent-registry scope) or the vault (openbao scope). The token carries their realm roles.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "agent-registry",
+        "openbao"
       ]
     }
   ],
@@ -865,7 +893,7 @@
     },
     {
       "name": "agent-registry",
-      "description": "Audience of the agent registry, with the person's groups",
+      "description": "Audience of the agent registry, with the person's groups and realm roles",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "true",
@@ -893,12 +921,25 @@
             "id.token.claim": "false",
             "userinfo.token.claim": "false"
           }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true"
+          }
         }
       ]
     },
     {
       "name": "factory-api",
-      "description": "Audience of the factory API, with the person's groups: the token the chat sends the factory's assistant",
+      "description": "Audience of the factory API, with the person's groups and realm roles: the token the chat sends the factory's assistant",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "true",
@@ -925,6 +966,19 @@
             "access.token.claim": "true",
             "id.token.claim": "false",
             "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true"
           }
         }
       ]

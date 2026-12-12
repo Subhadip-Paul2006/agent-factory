@@ -202,7 +202,9 @@ const server = createHttpServer(
     {
         // The factory UI signs Paul in, and the chat exchanges his token for the assistant: both name factory-api
         // (FACTORY_API_AUDIENCE) among its audiences.
-        checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' })
+        checkAccessToken: keycloakAccessTokens({ issuer: keycloakIssuer, audience: env.FACTORY_API_AUDIENCE || 'factory-api' }),
+        // The realm role of the agent creators: a person without it uses the published agents in the chat, not the factory.
+        requiredRole: 'agent-editor'
     }
 );
 

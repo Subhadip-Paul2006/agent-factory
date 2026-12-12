@@ -1,13 +1,16 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AccessTokenCheck } from '../../shared/keycloak-access-token.ts';
+import { type AccessTokenCheck, rolesOf } from '../../shared/keycloak-access-token.ts';
 
 // false: the request is not for this handler and goes to the next one.
 export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => Promise<boolean>;
 
-/** The /api routes and the assistant's tools answer only a request carrying a valid token of a signed-in person. */
-export function createHttpServer(handlers: RequestHandler[], api: { checkAccessToken: AccessTokenCheck }): Server {
+/** What a request to the /api routes and to the assistant's tools must carry: a person's valid token, with this realm role. */
+export type ApiAccess = { checkAccessToken: AccessTokenCheck; requiredRole: string };
+
+/** The /api routes and the assistant's tools answer only a signed-in person who holds the required role. */
+export function createHttpServer(handlers: RequestHandler[], api: ApiAccess): Server {
     return createServer((request, response) => {
-        dispatch(request, response, handlers, api.checkAccessToken).catch(error => {
+        dispatch(request, response, handlers, api).catch(error => {
             if (!response.headersSent) response.writeHead(500, { 'content-type': 'text/plain' });
             response.end(String(error));
         });
@@ -46,13 +49,13 @@ export const queryOf = (request: IncomingMessage): URLSearchParams => urlOf(requ
 // The assistant's tools act for the creator whose token the assistant relays.
 const requiresSignIn = (path: string): boolean => path === '/mcp' || path === '/api' || path.startsWith('/api/');
 
-async function dispatch(request: IncomingMessage, response: ServerResponse, handlers: RequestHandler[], checkAccessToken: AccessTokenCheck): Promise<void> {
+async function dispatch(request: IncomingMessage, response: ServerResponse, handlers: RequestHandler[], api: ApiAccess): Promise<void> {
     const path = pathOf(request);
     if (path === '/health') {
         response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
         return;
     }
-    if (requiresSignIn(path) && !(await isSignedIn(request, response, checkAccessToken))) return;
+    if (requiresSignIn(path) && !((await isSignedIn(request, response, api.checkAccessToken)) && holdsRole(request, response, api.requiredRole))) return;
     for (const handle of handlers) {
         if (await handle(request, response)) return;
     }
@@ -68,5 +71,12 @@ async function isSignedIn(request: IncomingMessage, response: ServerResponse, ch
     } catch (error) {
         sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
     }
+    return false;
+}
+
+/** Answers the request itself (403) unless the signed-in person holds the role. */
+function holdsRole(request: IncomingMessage, response: ServerResponse, role: string): boolean {
+    if (rolesOf(request.headers.authorization).includes(role)) return true;
+    sendJson(response, 403, { error: `Accès réservé aux personnes qui ont le rôle « ${role} »` });
     return false;
 }

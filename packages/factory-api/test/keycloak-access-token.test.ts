@@ -3,7 +3,7 @@ import { createHmac, generateKeyPairSync, type KeyObject, sign } from 'node:cryp
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
-import { keycloakAccessTokens } from '../src/shared/keycloak-access-token.ts';
+import { keycloakAccessTokens, rolesOf } from '../src/shared/keycloak-access-token.ts';
 
 const realm = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -38,6 +38,16 @@ describe("a person's Keycloak token on the factory API", () => {
 
     it('accepts a token the realm signed for the factory, not expired', async () => {
         assert.equal(await check()(`Bearer ${tokenOf(valid())}`), 'valid');
+    });
+
+    it("reads the person's realm roles, none when the token carries no role", () => {
+        assert.deepEqual(rolesOf(`Bearer ${tokenOf({ ...valid(), realm_access: { roles: ['agent-editor', 'resource-admin'] } })}`), [
+            'agent-editor',
+            'resource-admin'
+        ]);
+        assert.deepEqual(rolesOf(`Bearer ${tokenOf(valid())}`), []);
+        assert.deepEqual(rolesOf(`Bearer ${tokenOf({ ...valid(), realm_access: 'agent-editor' })}`), []);
+        assert.deepEqual(rolesOf(undefined), []);
     });
 
     it('refuses a request without a token', async () => {

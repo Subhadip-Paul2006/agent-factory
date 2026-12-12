@@ -1,5 +1,6 @@
-// Package access lets each caller of the registry see only the agents meant for their groups, and lets only a
-// publisher change the registry. The caller is the person a Keycloak token designates: the chat asks on their behalf.
+// Package access lets each caller of the registry see only the agents meant for their groups and their roles, and
+// lets only a publisher change the registry, apart from the company tools a resource admin prepares. The caller is the
+// person a Keycloak token designates: the chat asks on their behalf.
 package access
 
 import (
@@ -13,14 +14,22 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 )
 
-// PublisherRole is the Keycloak realm role that declares, changes and removes agents, and sees all of them.
+// PublisherRole is the Keycloak realm role of the services that declare, change and remove agents, and see all of
+// them.
 const PublisherRole = "agent-publisher"
 
-// Session is the caller a valid token designates.
+// ResourceAdminRole is the Keycloak realm role of the people who prepare the company tools.
+const ResourceAdminRole = "resource-admin"
+
+// Session is the caller a valid token designates. Groups are the teams of the company the caller belongs to, Roles
+// what the caller may do on the platform.
 type Session struct {
 	Groups    []string
+	Roles     []string
 	Publisher bool
 }
+
+func (s *Session) preparesCompanyTools() bool { return slices.Contains(s.Roles, ResourceAdminRole) }
 
 // Principal carries no permission of agentregistry's own model: the hooks of this package decide.
 func (*Session) Principal() auth.Principal { return auth.Principal{} }
@@ -56,12 +65,16 @@ func (a *Authn) Authenticate(ctx context.Context, header func(string) string, _ 
 	if err := verified.Claims(&c); err != nil {
 		return nil, fmt.Errorf("token claims unreadable: %w", err)
 	}
-	// A person in no group gets no claim at all.
+	// A person in no group, or with no role, gets no claim at all.
 	groups := c.Groups
 	if groups == nil {
 		groups = []string{}
 	}
-	return &Session{Groups: groups, Publisher: slices.Contains(c.RealmAccess.Roles, PublisherRole)}, nil
+	roles := c.RealmAccess.Roles
+	if roles == nil {
+		roles = []string{}
+	}
+	return &Session{Groups: groups, Roles: roles, Publisher: slices.Contains(roles, PublisherRole)}, nil
 }
 
 // sessionOf is nil for a call that carries no session of this package.

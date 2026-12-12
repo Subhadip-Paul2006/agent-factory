@@ -73,9 +73,16 @@ function realmKeys(certsUrl: string): (kid: string) => Promise<KeyObject | undef
     };
 }
 
+const claimsOf = (authorization: string | undefined): Record<string, unknown> | undefined =>
+    decoded(/^Bearer (\S+)$/.exec(authorization ?? '')?.[1]?.split('.')[1] ?? '');
+
+const namesIn = (claim: unknown): string[] => (Array.isArray(claim) ? claim.filter((name): name is string => typeof name === 'string') : []);
+
 /** The person's groups in a token already checked: their teams, as the company's identity provider names them. */
-export function groupsOf(authorization: string | undefined): string[] {
-    const payload = decoded(/^Bearer (\S+)$/.exec(authorization ?? '')?.[1]?.split('.')[1] ?? '');
-    const groups = payload?.groups;
-    return Array.isArray(groups) ? groups.filter((group): group is string => typeof group === 'string') : [];
+export const groupsOf = (authorization: string | undefined): string[] => namesIn(claimsOf(authorization)?.groups);
+
+/** The person's realm roles in a token already checked: what they may do on the platform. */
+export function rolesOf(authorization: string | undefined): string[] {
+    const access = claimsOf(authorization)?.realm_access;
+    return typeof access === 'object' && access !== null ? namesIn((access as Record<string, unknown>).roles) : [];
 }
