@@ -77,7 +77,7 @@
       {
         "from": "registryApi",
         "to": "keycloak",
-        "description": "Checks callers' tokens and groups against",
+        "description": "Checks callers' tokens, groups and roles against",
         "technology": "OIDC, JWKS"
       }
     ]

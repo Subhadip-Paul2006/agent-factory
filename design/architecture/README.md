@@ -94,6 +94,9 @@ None for now.
 - **P12.** Publication and agent states use the name rule and the folder layout: once the agent workspaces own them, do publication and states read them only through the workspaces ([ADR 4](decisions/0004-definition-checked-before-it-is-saved.md))?
 - **P13.** Which workspace writes put a ready agent back to draft (the definition only, or any file), and which states come between draft and ready, such as an evaluation ([ADR 5](decisions/0005-in-progress-draft-ready-published.md))?
 - **P16.** With one runtime per installation, an agent that requires a guarantee the installed deployer lacks (secret outside the agent, limited egress) cannot be published there: is that acceptable, or must every deployer keep these guarantees ([exploration](explorations/runtime-abstraction.md))?
+- **P17.** Nothing gives `platform-admin` a right of its own yet: no tool changes the assistant, and the factory shows every agent to every agent creator. Where does a platform admin change the assistant and withdraw an agent ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
+- **P18.** The IT follows the tool requests in the factory, which now refuses a person without `agent-editor`: does a `resource-admin` read and change the tool requests ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md))?
+- **P19.** How a person of the IT gets a token for the agent registry and the vault outside development, where the password grant of the `company-tools-cli` client is not acceptable ([ADR 26](decisions/0026-a-role-gives-a-right-on-the-platform-a-group-names-a-team.md)).
 
 ## Glossary
 
@@ -142,6 +145,15 @@ The words used across the vision, the roadmap, the epics and the architecture. U
 | MCP server   | A server reached over MCP; a company tool whose toolset is of type `mcp` gives one. |
 | Access       | The values a company tool needs, such as a key or an address; the IT enters them in the vault. |
 | Team         | A group of the company's identity provider; a company tool's teams say who may build with it. |
+| Resource     | What an agent uses and the IT prepares: a company tool, with its access. The word of the roles. |
+
+### Rights
+
+| Term  | Meaning                                                                                          |
+| :---- | :----------------------------------------------------------------------------------------------- |
+| Role  | What its holder may do on the platform, named `<entity>-<level>`; the platform sets the list.    |
+| Level | `viewer`, `editor` or `admin`, each holding the one below.                                       |
+| Group | A team of the company, never a right; the company sets the list.                                 |
 
 ### Design
 

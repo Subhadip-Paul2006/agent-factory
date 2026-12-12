@@ -359,13 +359,13 @@
       {
         "from": "restApi",
         "to": "keycloak",
-        "description": "Checks the creator's token against the keys of",
+        "description": "Checks the creator's token and role against the keys of",
         "technology": "OIDC, JWKS"
       },
       {
         "from": "mcpToolsServer",
         "to": "keycloak",
-        "description": "Checks the creator's token against the keys of",
+        "description": "Checks the creator's token and role against the keys of",
         "technology": "OIDC, JWKS"
       },
       {
