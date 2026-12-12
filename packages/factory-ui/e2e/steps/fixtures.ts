@@ -79,10 +79,13 @@ export const chatUrl = process.env.CHAT_URL ?? 'http://localhost:5175';
 
 export class Paul {
     readonly page: Page;
+    /** The tab the chat shows in: the factory's own, unless the factory opened the chat in a new one. */
+    chatTab: Page;
     private signedIn = false;
 
     constructor(page: Page) {
         this.page = page;
+        this.chatTab = page;
     }
 
     // Each scenario has its own browser context, hence its own Keycloak session: Paul signs in every time.
@@ -136,7 +139,7 @@ export class Paul {
 
     /** The chat cannot be reached from here: the browser is shown an empty page at its address instead. */
     async cannotReachTheChat(): Promise<void> {
-        await this.page.route(`${new URL(chatUrl).origin}/**`, route => route.fulfill({ contentType: 'text/html', body: '<title>Chat</title>' }));
+        await this.page.context().route(`${new URL(chatUrl).origin}/**`, route => route.fulfill({ contentType: 'text/html', body: '<title>Chat</title>' }));
     }
 }
 
