@@ -12,6 +12,8 @@ export const isAgentState = (state: unknown): state is AgentState => AGENT_STATE
 export type Agent = {
     name: string;
     state: AgentState;
+    /** False for an agent published on the platform that the factory never prepared: it has nothing to show of it. */
+    hasWorkspace: boolean;
     waitsFor: string[];
     blockedBy: string[];
     /** Absent for an agent never evaluated. */

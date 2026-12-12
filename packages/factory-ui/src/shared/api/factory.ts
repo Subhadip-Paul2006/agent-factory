@@ -9,11 +9,20 @@ export type AgentState = (typeof AGENT_STATES)[number];
 export type EvaluationMark = { passed: number; total: number; outOfDate: boolean };
 
 /**
+ * hasWorkspace: whether the factory has a page for it; false for an agent published without the factory.
  * chatLink: the chat page that opens a new conversation with the agent, for a published agent.
  * waitsFor: the requested tools it waits for; blockedBy: those among them that were refused.
  * evaluation: absent until the agent is evaluated.
  */
-export type Agent = { name: string; state: AgentState; chatLink?: string; waitsFor: string[]; blockedBy: string[]; evaluation?: EvaluationMark };
+export type Agent = {
+    name: string;
+    state: AgentState;
+    hasWorkspace: boolean;
+    chatLink?: string;
+    waitsFor: string[];
+    blockedBy: string[];
+    evaluation?: EvaluationMark;
+};
 
 /** One of Paul's examples, with its result once evaluated. */
 export type EvaluatedExample = { question: string; expected: string; result?: { passed: boolean; reason?: string } };
