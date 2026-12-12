@@ -20,17 +20,19 @@ Then('the factory shows the agent "{word}" in the state "{word}"', async ({ paul
 When('Paul opens the agent "{word}" from the factory', async ({ paul }, agent: string) => {
     await paul.cannotReachTheChat();
     await paul.signsIn('/agents');
+    const newTab = paul.page.context().waitForEvent('page');
     await paul
         .agent(agent)
         .getByRole('link', { name: `Open the agent “${agent}” in the chat` })
         .click();
+    paul.chatTab = await newTab;
 });
 
 // Only the address the browser leaves for is checked: the chat cannot be reached from the test container.
 Then('the chat opens a new conversation with the agent "{word}"', async ({ paul }, agent: string) => {
     const link = new URL(chatUrl);
     link.searchParams.set('agent', agent);
-    await expect(paul.page).toHaveURL(link.href);
+    await expect(paul.chatTab).toHaveURL(link.href);
 });
 
 When('Paul browses the MCP servers in the factory', async ({ paul }) => {

@@ -6,7 +6,7 @@ import { Button } from 'core-ui/primitives/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'core-ui/primitives/table';
 import { type Tone, ToneBadge } from 'core-ui/ToneBadge';
 import { matchesText, type SortDirection, useTableState, viewRows } from 'core-ui/table';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_STATES, type Agent, type AgentState } from '../../../shared/api/factory.ts';
@@ -139,13 +139,9 @@ function AgentRows({ agents, nameDirection, stateDirection, onSort, onDeclareRea
                 {agents.map(agent => (
                     <TableRow key={agent.name} data-agent={agent.name}>
                         <TableCell className="font-medium">
-                            {agent.chatLink ? (
-                                <a className="underline" href={agent.chatLink} aria-label={t('agents.openInChat', { name: agent.name })}>
-                                    {agent.name}
-                                </a>
-                            ) : (
-                                agent.name
-                            )}
+                            <a className="underline" href={workspaceLinkOf(agent.name)} aria-label={t('agents.openWorkspaceOf', { name: agent.name })}>
+                                {agent.name}
+                            </a>
                         </TableCell>
                         <TableCell className="space-x-2">
                             <ToneBadge tone={TONES[agent.state]} data-role="agent-state">
@@ -155,9 +151,18 @@ function AgentRows({ agents, nameDirection, stateDirection, onSort, onDeclareRea
                             <EvaluationMark agent={agent} />
                         </TableCell>
                         <TableCell className="space-x-2 text-right">
-                            <a className="text-sm underline" href={workspaceLinkOf(agent.name)} aria-label={t('agents.openWorkspaceOf', { name: agent.name })}>
-                                {t('agents.openWorkspace')}
-                            </a>
+                            {agent.chatLink && (
+                                <a
+                                    className="inline-flex items-center gap-1 text-sm underline"
+                                    href={agent.chatLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label={t('agents.openInChat', { name: agent.name })}
+                                >
+                                    {t('agents.openChat')}
+                                    <ExternalLink className="size-3.5" aria-hidden />
+                                </a>
+                            )}
                             {agent.state === 'draft' && (
                                 <Button variant="outline" size="sm" type="button" onClick={() => onDeclareReady(agent.name)}>
                                     {t('agents.declareReady')}
