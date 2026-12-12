@@ -30,7 +30,7 @@ jobs:
       - run: mkdir -p .github/agents/.cache
 
       # The cache is immutable: each run saves under its own key and restores the latest one.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: .github/agents/.cache
           key: docs-review-state-${{ github.run_id }}
@@ -49,9 +49,12 @@ jobs:
           yolo: "false"
           extra-args: --safety restricted
           timeout: 900
+          # A second attempt would file again the issues the first one created.
+          max-retries: "0"
 
-      - if: always()
-        uses: actions/cache/save@v4
+      # A dry run files nothing: its unit stays to review.
+      - if: ${{ always() && inputs.dry-run != true }}
+        uses: actions/cache/save@v6
         with:
           path: .github/agents/.cache
           key: docs-review-state-${{ github.run_id }}
